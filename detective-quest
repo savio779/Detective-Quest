@@ -1,0 +1,240 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define HASH_SIZE 20
+
+// =====================================
+//      ESTRUTURAS DO PROJETO
+// =====================================
+
+// ------ ÁRVORE BINÁRIA DO MAPA ------
+typedef struct Mapa {
+    char nome[40];
+    struct Mapa *esq, *dir;
+} Mapa;
+
+// ------ ÁRVORE DE BUSCA DAS PISTAS ------
+typedef struct Pista {
+    char nome[40];
+    char categoria[40];
+    struct Pista *esq, *dir;
+} Pista;
+
+// ------ TABELA HASH SUSPEITO -> PISTA ------
+typedef struct ListaHash {
+    char pista[40];
+    char suspeito[40];
+    struct ListaHash *prox;
+} ListaHash;
+
+
+// =====================================
+//     FUNÇÕES PARA ÁRVORE BINÁRIA (MAPA)
+// =====================================
+
+Mapa* novoComodo(char *nome) {
+    Mapa *n = (Mapa*) malloc(sizeof(Mapa));
+    strcpy(n->nome, nome);
+    n->esq = n->dir = NULL;
+    return n;
+}
+
+Mapa* inserirComodo(Mapa *raiz, char *nome) {
+    if (!raiz) return novoComodo(nome);
+
+    if (strcmp(nome, raiz->nome) < 0)
+        raiz->esq = inserirComodo(raiz->esq, nome);
+    else
+        raiz->dir = inserirComodo(raiz->dir, nome);
+
+    return raiz;
+}
+
+void exibirMapa(Mapa *raiz, int nivel) {
+    if (!raiz) return;
+
+    exibirMapa(raiz->dir, nivel + 1);
+
+    for (int i = 0; i < nivel; i++) printf("   ");
+    printf("%s\n", raiz->nome);
+
+    exibirMapa(raiz->esq, nivel + 1);
+}
+
+Mapa* buscarComodo(Mapa *raiz, char *nome) {
+    if (!raiz) return NULL;
+
+    if (strcmp(nome, raiz->nome) == 0) return raiz;
+
+    if (strcmp(nome, raiz->nome) < 0)
+        return buscarComodo(raiz->esq, nome);
+
+    return buscarComodo(raiz->dir, nome);
+}
+
+
+// =====================================
+//     FUNÇÕES PARA ÁRVORE DE PISTAS (BST)
+// =====================================
+
+Pista* novaPista(char *nome, char *cat) {
+    Pista *p = (Pista*) malloc(sizeof(Pista));
+    strcpy(p->nome, nome);
+    strcpy(p->categoria, cat);
+    p->esq = p->dir = NULL;
+    return p;
+}
+
+Pista* inserirPista(Pista *r, char *nome, char *cat) {
+    if (!r) return novaPista(nome, cat);
+
+    if (strcmp(nome, r->nome) < 0)
+        r->esq = inserirPista(r->esq, nome, cat);
+    else
+        r->dir = inserirPista(r->dir, nome, cat);
+
+    return r;
+}
+
+void exibirPistas(Pista *r) {
+    if (!r) return;
+    exibirPistas(r->esq);
+    printf("Pista: %-20s Categoria: %s\n", r->nome, r->categoria);
+    exibirPistas(r->dir);
+}
+
+Pista* buscarPista(Pista *r, char *nome) {
+    if (!r) return NULL;
+
+    int cmp = strcmp(nome, r->nome);
+
+    if (cmp == 0) return r;
+    if (cmp < 0) return buscarPista(r->esq, nome);
+
+    return buscarPista(r->dir, nome);
+}
+
+
+// =====================================
+//        TABELA HASH – SUSPEITOS
+// =====================================
+
+int hash(char *str) {
+    int soma = 0, i = 0;
+    while (str[i]) soma += str[i++];
+    return soma % HASH_SIZE;
+}
+
+void inserirHash(ListaHash *tabela[], char *pista, char *suspeito) {
+    int idx = hash(pista);
+
+    ListaHash *novo = (ListaHash*) malloc(sizeof(ListaHash));
+    strcpy(novo->pista, pista);
+    strcpy(novo->suspeito, suspeito);
+    novo->prox = tabela[idx];
+    tabela[idx] = novo;
+}
+
+char* buscarSuspeito(ListaHash *tabela[], char *pista) {
+    int idx = hash(pista);
+    ListaHash *aux = tabela[idx];
+
+    while (aux) {
+        if (strcmp(aux->pista, pista) == 0)
+            return aux->suspeito;
+        aux = aux->prox;
+    }
+    return NULL;
+}
+
+void exibirHash(ListaHash *tabela[]) {
+    printf("\n--- Tabela Hash pista → suspeito ---\n");
+    for (int i = 0; i < HASH_SIZE; i++) {
+        ListaHash *aux = tabela[i];
+        if (aux) {
+            printf("[%d] ", i);
+            while (aux) {
+                printf("(%s → %s) ", aux->pista, aux->suspeito);
+                aux = aux->prox;
+            }
+            printf("\n");
+        }
+    }
+}
+
+
+// =====================================
+//                 MAIN
+// =====================================
+
+int main() {
+    Mapa *mansao = NULL;
+    Pista *arvorePistas = NULL;
+    ListaHash *hashSuspeitos[HASH_SIZE] = {0};
+
+    printf("=== SISTEMA DA MANSÃO DETETIVE ===\n");
+
+    // ===============================
+    //    INSERIR CÔMODOS NO MAPA
+    // ===============================
+
+    mansao = inserirComodo(mansao, "Hall");
+    mansao = inserirComodo(mansao, "Biblioteca");
+    mansao = inserirComodo(mansao, "Escritorio");
+    mansao = inserirComodo(mansao, "Cozinha");
+    mansao = inserirComodo(mansao, "Quarto Secreto");
+
+    printf("\nMapa da mansão (árvore binária):\n");
+    exibirMapa(mansao, 0);
+
+
+    // ===============================
+    //    INSERIR PISTAS
+    // ===============================
+
+    arvorePistas = inserirPista(arvorePistas, "Pegada", "Movimentação");
+    arvorePistas = inserirPista(arvorePistas, "Luvas", "Vestimenta");
+    arvorePistas = inserirPista(arvorePistas, "Copo Quebrado", "Objetos");
+    arvorePistas = inserirPista(arvorePistas, "Carta", "Documentos");
+
+    printf("\nPistas encontradas (ordem alfabética - BST):\n");
+    exibirPistas(arvorePistas);
+
+
+    // ===============================
+    //    INSERIR SUSPEITOS NA HASH
+    // ===============================
+
+    inserirHash(hashSuspeitos, "Pegada", "Sr. Moura");
+    inserirHash(hashSuspeitos, "Copo Quebrado", "Sra. Alencar");
+    inserirHash(hashSuspeitos, "Carta", "Jardineiro");
+
+    exibirHash(hashSuspeitos);
+
+
+    // ===============================
+    //    EXEMPLO DE BUSCA COMPLETA
+    // ===============================
+
+    char busca[40] = "Carta";
+    printf("\nBuscando pista '%s'...\n", busca);
+
+    Pista *p = buscarPista(arvorePistas, busca);
+    if (p) {
+        printf("Pista encontrada! Categoria: %s\n", p->categoria);
+        char *sus = buscarSuspeito(hashSuspeitos, busca);
+        if (sus)
+            printf("Suspeito relacionado: %s\n", sus);
+        else
+            printf("Nenhum suspeito relacionado.\n");
+    } else {
+        printf("Pista não encontrada.\n");
+    }
+
+    return 0;
+}
+
+
+
+
